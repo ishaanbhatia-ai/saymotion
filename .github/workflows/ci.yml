@@ -1,0 +1,66 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  agent:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: pytest -q
+
+  engine-e2e:
+    # Builds the real EffectCraft engine (pinned + security updates), audits it, and runs the demo end to end.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libxcursor-dev \
+            libxrandr-dev libxi-dev libfontconfig1-dev libfreetype-dev mesa-vulkan-drivers libgl1-mesa-dev libasound2-dev
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable && rustc --version
+      - name: Fetch EffectCraft at the pinned commit with security updates
+        run: |
+          source scripts/engine.env
+          git clone --filter=blob:none "$EFFECTCRAFT_REPO" engine
+          cd engine && git checkout --quiet "$EFFECTCRAFT_COMMIT"
+          for c in $SECURITY_UPDATES; do cargo update -p "$c"; done
+          git diff --stat Cargo.lock
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+          key: ${{ hashFiles('scripts/engine.env') }}
+      - name: Security audit (RustSec)
+        run: |
+          cargo install cargo-audit --locked --quiet
+          cd engine && cargo audit --json > ../audit.json || true
+          cargo audit || { echo "::error::Known vulnerabilities in the engine's dependencies"; exit 1; }
+      - name: Build effectcraft-cli
+        run: cd engine && cargo build --release -p effectcraft-cli
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[dev,demo]"
+      - name: Tests against the real engine
+        run: EFFECTCRAFT_CLI=$PWD/engine/target/release/effectcraft-cli pytest -q
+      - name: End-to-end demo (render)
+        run: python -m saymotion.demo --engine engine/target/release/effectcraft-cli --out demo-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: saymotion-demo
+          path: |
+            demo-out/saymotion-demo.gif
+            demo-out/contact-sheet.png
+            demo-out/poster.png
+            demo-out/transcript.md
+            audit.json

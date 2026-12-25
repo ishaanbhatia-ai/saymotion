@@ -1,0 +1,7 @@
+Saymotion drives EffectCraft (https://github.com/storytold/effectcraft), an open-source motion-graphics
+and compositing app by the EffectCraft contributors, licensed MIT OR Apache-2.0. Saymotion does not include
+or redistribute EffectCraft: its install scripts fetch and build it from the upstream repository at a pinned
+commit, with dependency security updates applied locally.
+
+Saymotion is an independent project. It is not affiliated with or endorsed by the ArtCraft team or Adobe.
+"After Effects" is a trademark of Adobe; it is used here only to describe what kind of app EffectCraft is.
