@@ -110,3 +110,10 @@ def test_real_engine_smoke(tmp_path):
         assert not ec.call("execute_command", {"command": "comp.new", "params": {"name": "T", "width": 64, "height": 64}}).is_error
         r = ec.call("render_frame", {"time": 0, "max_side": 64})
         assert r.images and r.images[0].startswith(b"\x89PNG")
+
+
+def test_relative_engine_path_is_made_absolute(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    cmd = EffectCraft("engine/target/release/effectcraft-cli", tmp_path / "ws").command()
+    assert cmd[0] == str((tmp_path / "engine/target/release/effectcraft-cli").resolve())
+    assert EffectCraft("effectcraft-cli", tmp_path / "ws").command()[0] == "effectcraft-cli"  # bare names still use PATH

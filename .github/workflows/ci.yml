@@ -40,6 +40,7 @@ jobs:
         with:
           workspaces: engine
           key: ${{ hashFiles('scripts/engine.env') }}
+          cache-on-failure: true
       - name: Security audit (RustSec)
         run: |
           cargo install cargo-audit --locked --quiet

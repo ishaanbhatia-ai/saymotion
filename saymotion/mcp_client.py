@@ -36,6 +36,9 @@ class EffectCraft:
     """One engine session. Use as a context manager."""
 
     def __init__(self, engine: str, workspace: Path, mode: str = "headless", extra_args: list[str] | None = None, timeout: float = 180):
+        # The engine runs with the workspace as its working folder, so a relative path to it must be made absolute first.
+        if os.sep in engine or (os.altsep and os.altsep in engine):
+            engine = str(Path(engine).expanduser().resolve())
         self.engine, self.workspace, self.mode, self.timeout = engine, Path(workspace).resolve(), mode, timeout
         self.extra_args = extra_args or []
         self.proc: subprocess.Popen | None = None
