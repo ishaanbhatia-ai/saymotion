@@ -19,6 +19,8 @@ jobs:
   engine-e2e:
     # Builds the real EffectCraft engine (pinned + security updates), audits it, and runs the demo end to end.
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # to publish the rendered demo into docs/ on main
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +57,16 @@ jobs:
         run: EFFECTCRAFT_CLI=$PWD/engine/target/release/effectcraft-cli pytest -q
       - name: End-to-end demo (render)
         run: python -m saymotion.demo --engine engine/target/release/effectcraft-cli --out demo-out
+      - name: Publish the rendered demo to docs/ (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          mkdir -p docs
+          cp demo-out/saymotion-demo.gif demo-out/contact-sheet.png demo-out/poster.png demo-out/transcript.md docs/
+          python3 -c "import json;a=json.load(open('audit.json'));print(f\"# Security audit\n\ncargo-audit on the patched engine lockfile: **{a['vulnerabilities']['count']} known vulnerabilities**.\n\nWarnings (not vulnerabilities): \"+', '.join(f'{k}: {len(v)}' for k,v in a.get('warnings',{}).items()))" > docs/audit.md
+          git config user.name "saymotion-ci"
+          git config user.email "saymotion-ci@users.noreply.github.com"
+          git add docs
+          git diff --cached --quiet || { git commit -m "docs: rendered demo from CI [skip ci]" && git push; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
